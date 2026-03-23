@@ -1,0 +1,480 @@
+// ============================================
+// FINANZAS PERSONALES - ESQUEMA DE BASE DE DATOS
+// ============================================
+// Este esquema define toda la estructura para la gestión
+// de finanzas personales con múltiples usuarios
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USUARIOS Y AUTENTICACIÓN
+// ============================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  password      String    // Hash de la contraseña
+  role          Role      @default(USER)
+  avatar        String?
+  currency      String    @default("COP") // Moneda preferida: COP, USD, EUR
+  locale        String    @default("es")  // Idioma preferido
+  isActive      Boolean   @default(true)
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relaciones
+  expenses        Expense[]
+  incomes         Income[]
+  budgets         Budget[]
+  debts           Debt[]
+  savingsGoals    SavingsGoal[]
+  paymentReminders PaymentReminder[]
+  alerts          Alert[]
+  familyMembers   FamilyMember[]
+  ownedFamilies   Family[]       @relation("FamilyOwner")
+  categories      Category[]
+  sessions        Session[]
+  accounts        Account[]
+
+  @@map("users")
+}
+
+enum Role {
+  ADMIN     // Administrador: acceso total, gestión de usuarios
+  USER      // Usuario estándar: sus propios datos
+  VIEWER    // Solo lectura (para compartir con familia)
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token        String   @unique
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  
+  @@map("sessions")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  providerType      String  // credentials, google, etc.
+  providerAccountId String
+  createdAt         DateTime @default(now())
+  
+  @@unique([userId, providerType])
+  @@map("accounts")
+}
+
+// ============================================
+// FAMILIA / GRUPOS
+// ============================================
+
+model Family {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  ownerId     String
+  owner       User     @relation("FamilyOwner", fields: [ownerId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members     FamilyMember[]
+  
+  @@map("families")
+}
+
+model FamilyMember {
+  id       String     @id @default(cuid())
+  familyId String
+  family   Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     FamilyRole @default(MEMBER)
+  joinedAt DateTime   @default(now())
+
+  @@unique([familyId, userId])
+  @@map("family_members")
+}
+
+enum FamilyRole {
+  ADMIN   // Puede gestionar miembros
+  MEMBER  // Puede ver y compartir gastos
+}
+
+// ============================================
+// CATÁTEGORÍAS
+// ============================================
+
+model Category {
+  id          String   @id @default(cuid())
+  userId      String?  // null = categoría global del sistema
+  user        User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  icon        String   // Nombre del icono de Lucide
+  color       String   // Color hex
+  type        CategoryType
+  isDefault   Boolean  @default(false) // Categoría por defecto del sistema
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  expenses    Expense[]
+  budgets     Budget[]
+  
+  @@map("categories")
+}
+
+enum CategoryType {
+  INCOME   // Categoría de ingresos
+  EXPENSE  // Categoría de gastos
+  BOTH     // Puede usarse para ambos
+}
+
+// ============================================
+// GASTOS
+// ============================================
+
+model Expense {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  
+  amount      Float    // Monto en la moneda original
+  currency    String   @default("COP")
+  amountBase  Float    // Monto convertido a moneda base del usuario
+  
+  description String?
+  date        DateTime 
+  isRecurring Boolean  @default(false)
+  recurrencePattern String? // daily, weekly, monthly, yearly
+  
+  receipt     String?  // URL de la imagen del recibo
+  location    String?  // Lugar del gasto
+  notes       String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, date])
+  @@index([userId, categoryId])
+  @@map("expenses")
+}
+
+// ============================================
+// INGRESOS
+// ============================================
+
+model Income {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  source      String   // Salario, Freelance, Inversiones, etc.
+  amount      Float
+  currency    String   @default("COP")
+  amountBase  Float
+  
+  description String?
+  date        DateTime 
+  isRecurring Boolean  @default(false)
+  recurrencePattern String?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, date])
+  @@map("incomes")
+}
+
+// ============================================
+// PRESUPUESTOS
+// ============================================
+
+model Budget {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id])
+  
+  name        String
+  amount      Float    // Monto presupuestado
+  currency    String   @default("COP")
+  
+  period      BudgetPeriod
+  month       Int?     // 1-12 para presupuestos mensuales
+  year        Int      // Año del presupuesto
+  
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, categoryId, month, year])
+  @@index([userId, year, month])
+  @@map("budgets")
+}
+
+enum BudgetPeriod {
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+// ============================================
+// DEUDAS
+// ============================================
+
+model Debt {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name            String    // Nombre del acreedor o descripción
+  type            DebtType
+  totalAmount     Float     // Monto total de la deuda
+  remainingAmount Float     // Monto restante
+  currency        String    @default("COP")
+  
+  interestRate    Float?    // Tasa de interés anual
+  minimumPayment  Float?    // Pago mínimo mensual
+  dueDate         DateTime?  // Fecha de pago límite
+  startDate       DateTime  
+  expectedEndDate DateTime? 
+  
+  status          DebtStatus @default(ACTIVE)
+  notes           String?
+  
+  payments        DebtPayment[]
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([userId, status])
+  @@map("debts")
+}
+
+enum DebtType {
+  CREDIT_CARD
+  PERSONAL_LOAN
+  MORTGAGE
+  CAR_LOAN
+  STUDENT_LOAN
+  MEDICAL
+  OTHER
+}
+
+enum DebtStatus {
+  ACTIVE      // En pago
+  PAID        // Pagada completamente
+  DEFAULTED   // En mora
+  NEGOTIATED  // En negociación
+}
+
+model DebtPayment {
+  id          String   @id @default(cuid())
+  debtId      String
+  debt        Debt     @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  
+  amount      Float
+  currency    String   @default("COP")
+  date        DateTime 
+  notes       String?
+  
+  createdAt   DateTime @default(now())
+
+  @@index([debtId, date])
+  @@map("debt_payments")
+}
+
+// ============================================
+// METAS DE AHORRO
+// ============================================
+
+model SavingsGoal {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  name            String
+  description     String?
+  targetAmount    Float    // Monto objetivo
+  currentAmount   Float    @default(0)
+  currency        String   @default("COP")
+  
+  targetDate      DateTime 
+  startDate       DateTime 
+  
+  priority        Priority @default(MEDIUM)
+  status          GoalStatus @default(IN_PROGRESS)
+  
+  icon            String?  // Icono de Lucide
+  color           String?  // Color hex
+  
+  contributions   SavingsContribution[]
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([userId, status])
+  @@map("savings_goals")
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum GoalStatus {
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  PAUSED
+}
+
+model SavingsContribution {
+  id              String      @id @default(cuid())
+  savingsGoalId   String
+  savingsGoal     SavingsGoal @relation(fields: [savingsGoalId], references: [id], onDelete: Cascade)
+  
+  amount          Float
+  currency        String      @default("COP")
+  date            DateTime    
+  notes           String?
+  
+  createdAt       DateTime    @default(now())
+
+  @@index([savingsGoalId, date])
+  @@map("savings_contributions")
+}
+
+// ============================================
+// RECORDATORIOS DE PAGOS
+// ============================================
+
+model PaymentReminder {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  description String?
+  amount      Float?
+  currency    String       @default("COP")
+  
+  dueDate     DateTime     
+  recurrence  RecurrenceType @default(NONE)
+  
+  isPaid      Boolean      @default(false)
+  paidAt      DateTime?
+  
+  notifyDays  Int          @default(3) // Días antes para notificar
+  isNotified  Boolean      @default(false)
+  
+  category    String?      // Categoría del pago
+  
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([userId, dueDate])
+  @@index([userId, isPaid])
+  @@map("payment_reminders")
+}
+
+enum RecurrenceType {
+  NONE
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+// ============================================
+// ALERTAS
+// ============================================
+
+model Alert {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type        AlertType
+  title       String
+  message     String
+  severity    AlertSeverity @default(INFO)
+  
+  isRead      Boolean    @default(false)
+  readAt      DateTime?
+  
+  relatedId   String?    // ID del registro relacionado (gasto, deuda, etc.)
+  relatedType String?    // Tipo de registro: expense, debt, budget, etc.
+  
+  createdAt   DateTime   @default(now())
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@map("alerts")
+}
+
+enum AlertType {
+  BUDGET_EXCEEDED    // Presupuesto excedido
+  BUDGET_WARNING     // Cerca de exceder presupuesto
+  DEBT_DUE           // Deuda próxima a vencer
+  PAYMENT_REMINDER   // Recordatorio de pago
+  SAVINGS_GOAL       // Progreso en meta de ahorro
+  UNUSUAL_EXPENSE    // Gasto inusual
+  SYSTEM             // Alerta del sistema
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  ERROR
+  SUCCESS
+}
+
+// ============================================
+// CONFIGURACIÓN DEL SISTEMA
+// ============================================
+
+model SystemConfig {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_config")
+}
+
+// ============================================
+// TASAS DE CAMBIO (para conversión de monedas)
+// ============================================
+
+model ExchangeRate {
+  id          String   @id @default(cuid())
+  fromCurrency String
+  toCurrency   String
+  rate         Float
+  date         DateTime 
+  source       String?  // Fuente de la tasa
+  
+  createdAt    DateTime @default(now())
+
+  @@unique([fromCurrency, toCurrency, date])
+  @@map("exchange_rates")
+}
