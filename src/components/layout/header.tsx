@@ -97,7 +97,9 @@ export function Header() {
             <DropdownMenuItem>Perfil</DropdownMenuItem>
             <DropdownMenuItem>Configuración</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive">Cerrar Sesión</DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive cursor-pointer" onClick={() => { import("next-auth/react").then(({ signOut }) => { signOut({ redirect: false }).then(() => { window.location.replace("/login") }) }) }} >
+				Cerrar Sesión
+			</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

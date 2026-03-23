@@ -44,7 +44,7 @@ export function UserMenu({ user }: UserMenuProps) {
         title: "Sesión cerrada",
         description: "Has cerrado sesión correctamente.",
       })
-      window.location.reload()
+      window.location.replace("/login")
     } catch {
       toast({
         title: "Error",

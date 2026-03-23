@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import bcrypt from "bcrypt"
 import { z } from "zod"
+import { Role } from "@prisma/client"
 
 // Registro de intentos por IP (rate limiting en memoria — simple pero efectivo para SQLite/single-instance)
 const registrationAttempts = new Map<string, { count: number; resetAt: number }>()
@@ -84,7 +85,7 @@ export async function POST(request: NextRequest) {
         email,
         password: hashedPassword,
         name,
-        role: "USER",
+        role: Role.USER,
         currency: "COP",
         locale: "es",
       },

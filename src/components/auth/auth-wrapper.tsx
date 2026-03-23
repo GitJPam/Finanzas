@@ -4,9 +4,84 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { LoginForm } from "@/components/auth/login-form";
 import { RegisterForm } from "@/components/auth/register-form";
-import { UserMenu } from "@/components/auth/user-menu";
 import { DashboardContent } from "@/components/dashboard";
-import { Wallet } from "lucide-react";
+import { ExpensesContent } from "@/components/expenses";
+import { IncomesContent } from "@/components/incomes";
+import { BudgetsContent } from "@/components/budgets";
+import { DebtsContent } from "@/components/debts";
+import { SavingsContent } from "@/components/savings";
+import { RemindersContent } from "@/components/reminders";
+import { ReportsContent } from "@/components/reports";
+import { FamilyContent } from "@/components/family";
+import { SettingsContent } from "@/components/settings";
+import { AppSidebar, TabValue } from "@/components/layout/sidebar";
+import { Header } from "@/components/layout/header";
+import { Footer } from "@/components/layout/footer";
+import { MobileNav } from "@/components/layout/mobile-nav";
+import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Separator } from "@/components/ui/separator";
+import {
+  LayoutDashboard, Receipt, TrendingUp, PiggyBank,
+  CreditCard, Target, Bell, BarChart3, Users, Settings,
+} from "lucide-react";
+
+const tabs: { value: TabValue; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { value: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { value: "expenses", label: "Gastos", icon: Receipt },
+  { value: "incomes", label: "Ingresos", icon: TrendingUp },
+  { value: "budgets", label: "Presupuestos", icon: PiggyBank },
+  { value: "debts", label: "Deudas", icon: CreditCard },
+  { value: "savings", label: "Ahorros", icon: Target },
+  { value: "reminders", label: "Recordatorios", icon: Bell },
+  { value: "reports", label: "Informes", icon: BarChart3 },
+  { value: "family", label: "Familia", icon: Users },
+  { value: "settings", label: "Configuración", icon: Settings },
+];
+
+function AppContent() {
+  const [activeTab, setActiveTab] = useState<TabValue>("dashboard");
+  return (
+    <SidebarProvider>
+      <div className="flex min-h-screen w-full">
+        <AppSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+        <SidebarInset className="flex flex-col flex-1">
+          <header className="flex h-14 items-center gap-4 border-b bg-background px-4 lg:h-[60px]">
+            <SidebarTrigger className="-ml-1 lg:hidden" />
+            <Separator orientation="vertical" className="mr-2 h-4 lg:hidden" />
+            <Header />
+          </header>
+          <main className="flex-1 overflow-auto p-4 md:p-6">
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabValue)} className="space-y-6">
+              <div className="w-full overflow-x-auto pb-2">
+                <TabsList className="grid w-full grid-cols-5 lg:grid-cols-10 h-auto gap-1">
+                  {tabs.map((tab) => (
+                    <TabsTrigger key={tab.value} value={tab.value} className="flex items-center gap-1.5 px-2 py-1.5 text-xs sm:text-sm">
+                      <tab.icon className="h-4 w-4" />
+                      <span className="hidden sm:inline">{tab.label}</span>
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </div>
+              <TabsContent value="dashboard"><DashboardContent /></TabsContent>
+              <TabsContent value="expenses"><ExpensesContent /></TabsContent>
+              <TabsContent value="incomes"><IncomesContent /></TabsContent>
+              <TabsContent value="budgets"><BudgetsContent /></TabsContent>
+              <TabsContent value="debts"><DebtsContent /></TabsContent>
+              <TabsContent value="savings"><SavingsContent /></TabsContent>
+              <TabsContent value="reminders"><RemindersContent /></TabsContent>
+              <TabsContent value="reports"><ReportsContent /></TabsContent>
+              <TabsContent value="family"><FamilyContent /></TabsContent>
+              <TabsContent value="settings"><SettingsContent /></TabsContent>
+            </Tabs>
+          </main>
+          <Footer />
+        </SidebarInset>
+      </div>
+      <MobileNav activeTab={activeTab} setActiveTab={setActiveTab} />
+    </SidebarProvider>
+  );
+}
 
 export function AuthWrapper() {
   const { data: session, status } = useSession();
@@ -14,47 +89,23 @@ export function AuthWrapper() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
       </div>
     );
   }
 
-  // Usuario autenticado
   if (session?.user) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
-        <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm border-b sticky top-0 z-50">
-          <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-            <div className="flex items-center gap-2">
-              <Wallet className="h-8 w-8 text-primary" />
-              <span className="text-xl font-bold">FinanzasApp</span>
-            </div>
-            <UserMenu user={session.user} />
-          </div>
-        </header>
-
-        <main className="container mx-auto px-4 py-6">
-          <DashboardContent />
-        </main>
-      </div>
-    );
+    return <AppContent />;
   }
 
-  // Usuario no autenticado - mostrar formulario
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 flex items-center justify-center p-4">
+    <div className="min-h-screen flex items-center justify-center p-4 bg-background">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <Wallet className="h-12 w-12 text-primary" />
-          </div>
           <h1 className="text-3xl font-bold">FinanzasApp</h1>
-          <p className="text-muted-foreground mt-2">
-            Gestiona tus finanzas personales de manera inteligente
-          </p>
+          <p className="text-muted-foreground mt-2">Gestiona tus finanzas personales</p>
         </div>
-
         {showLogin ? (
           <LoginForm onToggleForm={() => setShowLogin(false)} />
         ) : (

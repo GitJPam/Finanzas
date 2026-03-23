@@ -194,7 +194,7 @@ export function AppSidebar({ activeTab, onTabChange }: AppSidebarProps) {
                   Configuración
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive focus:text-destructive">
+                <DropdownMenuItem className="text-destructive focus:text-destructive cursor-pointer" onClick={() => { import("next-auth/react").then(({ signOut }) => { signOut({ redirect: false }).then(() => { window.location.replace("/login") }) }) }} >
                   <LogOut className="size-4" />
                   Cerrar Sesión
                 </DropdownMenuItem>

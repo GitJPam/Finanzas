@@ -79,8 +79,8 @@ export async function GET(request: NextRequest) {
     // Búsqueda por descripción
     if (search) {
       where.OR = [
-        { description: { contains: search } },
-        { notes: { contains: search } },
+        { description: { contains: search, mode: "insensitive" } },
+        { notes: { contains: search, mode: "insensitive" } },
       ]
     }
 
