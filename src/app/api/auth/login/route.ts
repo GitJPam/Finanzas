@@ -1,8 +1,17 @@
+// ============================================
+// AUTENTICACIÓN — Solo NextAuth
+// ============================================
+// El login de la aplicación se maneja exclusivamente a través de NextAuth
+// en /api/auth/[...nextauth]. Este endpoint mantiene compatibilidad con
+// clientes que hacen POST directo, validando credenciales sin crear sesiones manuales.
+//
+// Para iniciar sesión desde el cliente, usar:
+//   signIn("credentials", { email, password }) — de next-auth/react
+
 import { NextRequest, NextResponse } from "next/server"
 import { db } from "@/lib/db"
 import bcrypt from "bcrypt"
 import { z } from "zod"
-import { v4 as uuidv4 } from "uuid"
 
 const loginSchema = z.object({
   email: z.string().email("Email inválido"),
@@ -13,7 +22,6 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
 
-    // Validar datos de entrada
     const validationResult = loginSchema.safeParse(body)
     if (!validationResult.success) {
       return NextResponse.json(
@@ -27,81 +35,24 @@ export async function POST(request: NextRequest) {
 
     const { email, password } = validationResult.data
 
-    // Buscar el usuario
-    const user = await db.user.findUnique({
-      where: { email },
-    })
+    const user = await db.user.findUnique({ where: { email } })
 
-    if (!user) {
+    if (!user || !user.isActive) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Credenciales inválidas",
-        },
+        { success: false, error: "Credenciales inválidas" },
         { status: 401 }
       )
     }
 
-    // Verificar si el usuario está activo
-    if (!user.isActive) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: "La cuenta está desactivada",
-        },
-        { status: 401 }
-      )
-    }
-
-    // Verificar contraseña
     const passwordMatch = await bcrypt.compare(password, user.password)
-
     if (!passwordMatch) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Credenciales inválidas",
-        },
+        { success: false, error: "Credenciales inválidas" },
         { status: 401 }
       )
     }
 
-    // Crear sesión
-    const token = uuidv4()
-    const expiresAt = new Date()
-    expiresAt.setDate(expiresAt.getDate() + 30) // 30 días
-
-    await db.session.create({
-      data: {
-        userId: user.id,
-        token,
-        expiresAt,
-      },
-    })
-
-    // Crear o actualizar cuenta
-    const existingAccount = await db.account.findFirst({
-      where: {
-        userId: user.id,
-        providerType: "credentials",
-      },
-    })
-
-    if (existingAccount) {
-      await db.account.update({
-        where: { id: existingAccount.id },
-        data: {},
-      })
-    } else {
-      await db.account.create({
-        data: {
-          userId: user.id,
-          providerType: "credentials",
-          providerAccountId: user.id,
-        },
-      })
-    }
-
+    // NO se crean sesiones manuales — NextAuth gestiona el JWT.
     return NextResponse.json({
       success: true,
       data: {
@@ -112,16 +63,12 @@ export async function POST(request: NextRequest) {
         avatar: user.avatar,
         currency: user.currency,
         locale: user.locale,
-        token,
       },
     })
   } catch (error) {
     console.error("Error en login:", error)
     return NextResponse.json(
-      {
-        success: false,
-        error: "Error interno del servidor",
-      },
+      { success: false, error: "Error interno del servidor" },
       { status: 500 }
     )
   }

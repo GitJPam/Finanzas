@@ -132,7 +132,8 @@ model Category {
 
   expenses    Expense[]
   budgets     Budget[]
-  
+
+  @@index([userId, type])
   @@map("categories")
 }
 

@@ -84,8 +84,8 @@ export async function GET(request: NextRequest) {
       ]
     }
 
-    // Obtener gastos y total
-    const [expenses, total] = await Promise.all([
+    // Obtener gastos, total y estadísticas en una sola transacción (consistencia garantizada)
+    const [expenses, total, stats] = await db.$transaction([
       db.expense.findMany({
         where,
         include: {
@@ -103,24 +103,14 @@ export async function GET(request: NextRequest) {
         orderBy: { date: "desc" },
       }),
       db.expense.count({ where }),
+      db.expense.aggregate({
+        where,
+        _sum: { amountBase: true },
+        _min: { amountBase: true },
+        _max: { amountBase: true },
+        _avg: { amountBase: true },
+      }),
     ])
-
-    // Calcular estadísticas
-    const stats = await db.expense.aggregate({
-      where,
-      _sum: {
-        amountBase: true,
-      },
-      _min: {
-        amountBase: true,
-      },
-      _max: {
-        amountBase: true,
-      },
-      _avg: {
-        amountBase: true,
-      },
-    })
 
     return NextResponse.json({
       success: true,
@@ -191,12 +181,19 @@ export async function POST(request: NextRequest) {
     const userCurrency = user?.currency || "COP"
     const expenseCurrency = validatedData.currency || userCurrency
 
-    // Calcular amountBase (por ahora 1:1, se puede implementar conversión real)
+    // Conversión de moneda usando tasas almacenadas en la BD
     let amountBase = validatedData.amount
     if (expenseCurrency !== userCurrency) {
-      // TODO: Implementar conversión de moneda real
-      // Por ahora usamos el mismo monto
-      amountBase = validatedData.amount
+      const rateRecord = await db.exchangeRate.findFirst({
+        where: { fromCurrency: expenseCurrency, toCurrency: userCurrency },
+        orderBy: { date: "desc" },
+      })
+      if (rateRecord) {
+        amountBase = validatedData.amount * rateRecord.rate
+      } else {
+        // Si no hay tasa registrada, guardar el monto tal cual y marcar como pendiente
+        console.warn(`Sin tasa de cambio de ${expenseCurrency} a ${userCurrency}. Guardando monto original.`)
+      }
     }
 
     const expense = await db.expense.create({

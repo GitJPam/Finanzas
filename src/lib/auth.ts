@@ -3,6 +3,11 @@ import CredentialsProvider from "next-auth/providers/credentials"
 import { db } from "./db"
 import bcrypt from "bcrypt"
 
+// Validar variables de entorno críticas al arranque
+if (!process.env.NEXTAUTH_SECRET) {
+  throw new Error("NEXTAUTH_SECRET no está definido. Configúralo en tu archivo .env")
+}
+
 declare module "next-auth" {
   interface Session {
     user: {
@@ -114,5 +119,5 @@ export const authOptions: NextAuthOptions = {
     strategy: "jwt",
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
-  secret: process.env.NEXTAUTH_SECRET || "finance-app-secret-key-change-in-production",
+  secret: process.env.NEXTAUTH_SECRET,
 }

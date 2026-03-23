@@ -3,14 +3,47 @@ import { db } from "@/lib/db"
 import bcrypt from "bcrypt"
 import { z } from "zod"
 
+// Registro de intentos por IP (rate limiting en memoria — simple pero efectivo para SQLite/single-instance)
+const registrationAttempts = new Map<string, { count: number; resetAt: number }>()
+const RATE_LIMIT_MAX = 5       // máximo 5 registros
+const RATE_LIMIT_WINDOW = 60 * 60 * 1000 // por hora
+
+function getRateLimitInfo(ip: string) {
+  const now = Date.now()
+  const entry = registrationAttempts.get(ip)
+  if (!entry || now > entry.resetAt) {
+    return { count: 0, resetAt: now + RATE_LIMIT_WINDOW }
+  }
+  return entry
+}
+
 const registerSchema = z.object({
   email: z.string().email("Email inválido"),
-  password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
+  password: z
+    .string()
+    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .regex(/[A-Z]/, "La contraseña debe incluir al menos una mayúscula")
+    .regex(/[0-9]/, "La contraseña debe incluir al menos un número"),
   name: z.string().min(2, "El nombre debe tener al menos 2 caracteres"),
 })
 
 export async function POST(request: NextRequest) {
   try {
+    // Rate limiting por IP
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+      request.headers.get("x-real-ip") ??
+      "unknown"
+
+    const limit = getRateLimitInfo(ip)
+    if (limit.count >= RATE_LIMIT_MAX) {
+      return NextResponse.json(
+        { success: false, error: "Demasiados intentos de registro. Intenta de nuevo en 1 hora." },
+        { status: 429 }
+      )
+    }
+    registrationAttempts.set(ip, { count: limit.count + 1, resetAt: limit.resetAt })
+
     const body = await request.json()
 
     // Validar datos de entrada

@@ -1,50 +1,113 @@
-import { NextResponse } from "next/server";
-import { mockExpenses, mockIncomes, formatCurrency } from "@/lib/mock-data";
+import { NextResponse } from "next/server"
+import { getServerSession } from "next-auth"
+import { authOptions } from "@/lib/auth"
+import { db } from "@/lib/db"
 
 export async function GET() {
   try {
-    // Calcular totales
-    const totalExpenses = mockExpenses.reduce((sum, e) => sum + e.amount, 0);
-    const totalIncomes = mockIncomes.reduce((sum, i) => sum + i.amount, 0);
-    const balance = totalIncomes - totalExpenses;
+    const session = await getServerSession(authOptions)
 
-    // Calcular cambios respecto al mes anterior (simulado)
-    const previousMonthExpenses = totalExpenses * 0.9; // Simulación
-    const previousMonthIncomes = totalIncomes * 1.05; // Simulación
-    
-    const expensesChange = ((totalExpenses - previousMonthExpenses) / previousMonthExpenses) * 100;
-    const incomesChange = ((totalIncomes - previousMonthIncomes) / previousMonthIncomes) * 100;
-    const balanceChange = ((balance - (previousMonthIncomes - previousMonthExpenses)) / Math.abs(previousMonthIncomes - previousMonthExpenses)) * 100;
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { success: false, error: "No autorizado" },
+        { status: 401 }
+      )
+    }
 
-    // Gastos por categoría
-    const expensesByCategory = mockExpenses.reduce((acc, expense) => {
-      acc[expense.category] = (acc[expense.category] || 0) + expense.amount;
-      return acc;
-    }, {} as Record<string, number>);
+    const userId = session.user.id
+    const now = new Date()
 
-    const summary = {
-      balance,
-      balanceChange: parseFloat(balanceChange.toFixed(1)),
-      totalIncomes,
-      incomesChange: parseFloat(incomesChange.toFixed(1)),
-      totalExpenses,
-      expensesChange: parseFloat(expensesChange.toFixed(1)),
-      savings: balance,
-      savingsChange: parseFloat(balanceChange.toFixed(1)),
-      expenseCount: mockExpenses.length,
-      incomeCount: mockIncomes.length,
-      expensesByCategory,
-    };
+    // Mes actual
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
+
+    // Mes anterior
+    const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+    const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59)
+
+    // Consultas en paralelo para mes actual y anterior
+    const [
+      currentExpenses,
+      currentIncomes,
+      prevExpenses,
+      prevIncomes,
+    ] = await Promise.all([
+      db.expense.aggregate({
+        where: { userId, date: { gte: currentMonthStart, lte: currentMonthEnd } },
+        _sum: { amountBase: true },
+        _count: true,
+      }),
+      db.income.aggregate({
+        where: { userId, date: { gte: currentMonthStart, lte: currentMonthEnd } },
+        _sum: { amountBase: true },
+        _count: true,
+      }),
+      db.expense.aggregate({
+        where: { userId, date: { gte: prevMonthStart, lte: prevMonthEnd } },
+        _sum: { amountBase: true },
+        _count: true,
+      }),
+      db.income.aggregate({
+        where: { userId, date: { gte: prevMonthStart, lte: prevMonthEnd } },
+        _sum: { amountBase: true },
+        _count: true,
+      }),
+    ])
+
+    const totalExpenses = currentExpenses._sum.amountBase ?? 0
+    const totalIncomes = currentIncomes._sum.amountBase ?? 0
+    const balance = totalIncomes - totalExpenses
+
+    const prevTotalExpenses = prevExpenses._sum.amountBase ?? 0
+    const prevTotalIncomes = prevIncomes._sum.amountBase ?? 0
+    const prevBalance = prevTotalIncomes - prevTotalExpenses
+
+    const pctChange = (current: number, previous: number) => {
+      if (previous === 0) return current > 0 ? 100 : 0
+      return parseFloat((((current - previous) / Math.abs(previous)) * 100).toFixed(1))
+    }
+
+    // Gastos por categoría del mes actual
+    const expensesByCategory = await db.expense.groupBy({
+      by: ["categoryId"],
+      where: { userId, date: { gte: currentMonthStart, lte: currentMonthEnd } },
+      _sum: { amountBase: true },
+    })
+
+    const categoryIds = expensesByCategory.map((e) => e.categoryId)
+    const categoryNames = await db.category.findMany({
+      where: { id: { in: categoryIds } },
+      select: { id: true, name: true },
+    })
+    const nameMap = Object.fromEntries(categoryNames.map((c) => [c.id, c.name]))
+
+    const expensesByCategoryNamed: Record<string, number> = {}
+    for (const e of expensesByCategory) {
+      const name = nameMap[e.categoryId] ?? e.categoryId
+      expensesByCategoryNamed[name] = e._sum.amountBase ?? 0
+    }
 
     return NextResponse.json({
       success: true,
-      data: summary,
-    });
+      data: {
+        balance,
+        balanceChange: pctChange(balance, prevBalance),
+        totalIncomes,
+        incomesChange: pctChange(totalIncomes, prevTotalIncomes),
+        totalExpenses,
+        expensesChange: pctChange(totalExpenses, prevTotalExpenses),
+        savings: balance,
+        savingsChange: pctChange(balance, prevBalance),
+        expenseCount: currentExpenses._count,
+        incomeCount: currentIncomes._count,
+        expensesByCategory: expensesByCategoryNamed,
+      },
+    })
   } catch (error) {
-    console.error("Error fetching dashboard summary:", error);
+    console.error("Error fetching dashboard summary:", error)
     return NextResponse.json(
       { success: false, error: "Error al obtener el resumen del dashboard" },
       { status: 500 }
-    );
+    )
   }
 }
