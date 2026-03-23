@@ -11,7 +11,7 @@ import { RemindersContent } from "@/components/reminders";
 import { ReportsContent } from "@/components/reports";
 import { FamilyContent } from "@/components/family";
 import { SettingsContent } from "@/components/settings";
-import { AppSidebar } from "@/components/layout/sidebar";
+import { AppSidebar, TabValue } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -31,7 +31,7 @@ import {
   Settings,
 } from "lucide-react";
 
-const tabs = [
+const tabs: { value: TabValue; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { value: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { value: "expenses", label: "Gastos", icon: Receipt },
   { value: "incomes", label: "Ingresos", icon: TrendingUp },
@@ -45,13 +45,17 @@ const tabs = [
 ];
 
 function AppContent() {
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState<TabValue>("dashboard");
+
+  const handleTabChange = (tab: TabValue) => {
+    setActiveTab(tab);
+  };
 
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
         {/* Sidebar para desktop */}
-        <AppSidebar />
+        <AppSidebar activeTab={activeTab} onTabChange={handleTabChange} />
 
         {/* Contenido principal */}
         <SidebarInset className="flex flex-col flex-1">
@@ -64,8 +68,8 @@ function AppContent() {
 
           {/* Main content */}
           <main className="flex-1 overflow-auto p-4 md:p-6">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-              {/* Tabs de navegación */}
+            <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v as TabValue)} className="space-y-6">
+              {/* Tabs de navegación superior */}
               <div className="w-full overflow-x-auto pb-2">
                 <TabsList className="grid w-full grid-cols-5 lg:grid-cols-10 h-auto gap-1">
                   {tabs.map((tab) => (
@@ -121,7 +125,7 @@ function AppContent() {
       </div>
 
       {/* Navegación móvil */}
-      <MobileNav activeTab={activeTab} setActiveTab={setActiveTab} />
+      <MobileNav activeTab={activeTab} setActiveTab={handleTabChange} />
     </SidebarProvider>
   );
 }

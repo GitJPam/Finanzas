@@ -16,14 +16,15 @@ import {
   Settings,
   Menu,
 } from "lucide-react";
+import { TabValue } from "./sidebar";
 
-const navItems = [
+const navItems: { value: TabValue; icon: React.ComponentType<{ className?: string }>; label: string }[] = [
   { value: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { value: "expenses", icon: Receipt, label: "Gastos" },
   { value: "budgets", icon: PiggyBank, label: "Presupuestos" },
 ];
 
-const moreItems = [
+const moreItems: { value: TabValue; icon: React.ComponentType<{ className?: string }>; label: string }[] = [
   { value: "incomes", icon: TrendingUp, label: "Ingresos" },
   { value: "debts", icon: CreditCard, label: "Deudas" },
   { value: "savings", icon: Target, label: "Ahorros" },
@@ -34,14 +35,14 @@ const moreItems = [
 ];
 
 interface MobileNavProps {
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
+  activeTab: TabValue;
+  setActiveTab: (tab: TabValue) => void;
 }
 
 export function MobileNav({ activeTab, setActiveTab }: MobileNavProps) {
   const [open, setOpen] = useState(false);
 
-  const handleTabChange = (value: string) => {
+  const handleTabChange = (value: TabValue) => {
     setActiveTab(value);
     setOpen(false);
   };

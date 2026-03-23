@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: true,
   },
   reactStrictMode: false,
+  // Ocultar el botón de desarrollo con la "N"
+  devIndicators: false,
 };
 
 export default nextConfig;

@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Receipt,
@@ -38,66 +36,41 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChevronsUpDown, LogOut, User } from "lucide-react";
-import Image from "next/image";
 
-const menuItems = [
-  {
-    title: "Dashboard",
-    icon: LayoutDashboard,
-    href: "/",
-  },
-  {
-    title: "Gastos",
-    icon: Receipt,
-    href: "/expenses",
-  },
-  {
-    title: "Ingresos",
-    icon: TrendingUp,
-    href: "/incomes",
-  },
-  {
-    title: "Presupuestos",
-    icon: PiggyBank,
-    href: "/budgets",
-  },
-  {
-    title: "Deudas",
-    icon: CreditCard,
-    href: "/debts",
-  },
-  {
-    title: "Metas de Ahorro",
-    icon: Target,
-    href: "/savings",
-  },
-  {
-    title: "Recordatorios",
-    icon: Bell,
-    href: "/reminders",
-  },
-  {
-    title: "Informes",
-    icon: BarChart3,
-    href: "/reports",
-  },
-  {
-    title: "Familia",
-    icon: Users,
-    href: "/family",
-  },
+export type TabValue = 
+  | "dashboard" 
+  | "expenses" 
+  | "incomes" 
+  | "budgets" 
+  | "debts" 
+  | "savings" 
+  | "reminders" 
+  | "reports" 
+  | "family" 
+  | "settings";
+
+interface AppSidebarProps {
+  activeTab: TabValue;
+  onTabChange: (tab: TabValue) => void;
+}
+
+const menuItems: { title: string; icon: React.ComponentType<{ className?: string }>; tab: TabValue }[] = [
+  { title: "Dashboard", icon: LayoutDashboard, tab: "dashboard" },
+  { title: "Gastos", icon: Receipt, tab: "expenses" },
+  { title: "Ingresos", icon: TrendingUp, tab: "incomes" },
+  { title: "Presupuestos", icon: PiggyBank, tab: "budgets" },
+  { title: "Deudas", icon: CreditCard, tab: "debts" },
+  { title: "Metas de Ahorro", icon: Target, tab: "savings" },
+  { title: "Recordatorios", icon: Bell, tab: "reminders" },
+  { title: "Informes", icon: BarChart3, tab: "reports" },
+  { title: "Familia", icon: Users, tab: "family" },
 ];
 
-const bottomMenuItems = [
-  {
-    title: "Configuración",
-    icon: Settings,
-    href: "/settings",
-  },
+const bottomMenuItems: { title: string; icon: React.ComponentType<{ className?: string }>; tab: TabValue }[] = [
+  { title: "Configuración", icon: Settings, tab: "settings" },
 ];
 
-export function AppSidebar() {
-  const pathname = usePathname();
+export function AppSidebar({ activeTab, onTabChange }: AppSidebarProps) {
   const { state } = useSidebar();
 
   // Mock user data - In production, this would come from authentication
@@ -113,18 +86,20 @@ export function AppSidebar() {
       <SidebarHeader className="border-b border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <Link href="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Wallet className="size-4" />
-                </div>
-                <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold">FinanzasApp</span>
-                  <span className="text-xs text-muted-foreground">
-                    Gestión Personal
-                  </span>
-                </div>
-              </Link>
+            <SidebarMenuButton 
+              size="lg" 
+              onClick={() => onTabChange("dashboard")}
+              className="cursor-pointer"
+            >
+              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Wallet className="size-4" />
+              </div>
+              <div className="flex flex-col gap-0.5 leading-none">
+                <span className="font-semibold">FinanzasApp</span>
+                <span className="text-xs text-muted-foreground">
+                  Gestión Personal
+                </span>
+              </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -137,16 +112,15 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {menuItems.map((item) => (
-                <SidebarMenuItem key={item.href}>
+                <SidebarMenuItem key={item.tab}>
                   <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.href}
+                    isActive={activeTab === item.tab}
                     tooltip={item.title}
+                    onClick={() => onTabChange(item.tab)}
+                    className="cursor-pointer"
                   >
-                    <Link href={item.href}>
-                      <item.icon className="size-4" />
-                      <span>{item.title}</span>
-                    </Link>
+                    <item.icon className="size-4" />
+                    <span>{item.title}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -159,16 +133,15 @@ export function AppSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               {bottomMenuItems.map((item) => (
-                <SidebarMenuItem key={item.href}>
+                <SidebarMenuItem key={item.tab}>
                   <SidebarMenuButton
-                    asChild
-                    isActive={pathname === item.href}
+                    isActive={activeTab === item.tab}
                     tooltip={item.title}
+                    onClick={() => onTabChange(item.tab)}
+                    className="cursor-pointer"
                   >
-                    <Link href={item.href}>
-                      <item.icon className="size-4" />
-                      <span>{item.title}</span>
-                    </Link>
+                    <item.icon className="size-4" />
+                    <span>{item.title}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -212,11 +185,11 @@ export function AppSidebar() {
                 align="start"
                 sideOffset={4}
               >
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onTabChange("settings")}>
                   <User className="size-4" />
                   Mi Perfil
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onTabChange("settings")}>
                   <Settings className="size-4" />
                   Configuración
                 </DropdownMenuItem>
